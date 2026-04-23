@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise IoT Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .map-container {
+            height: 400px;
+            width: 100%;
+            border-radius: 12px;
+            z-index: 1;
+        }
+
+        /* Custom Theme Transitions */
+        .theme-transition {
+            transition: all 0.4s ease;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+<div id="app" class="min-h-screen flex flex-col">
+    <!-- Login Page -->
+    <div id="login-page" class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md theme-transition border border-gray-100">
+            <div class="text-center mb-8">
+                <div class="bg-blue-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-microchip text-white text-2xl"></i>
+                </div>
+                <h2 class="text-2xl font-bold" data-id="login-title">Login Dashboard IoT</h2>
+                <p class="text-gray-500 mt-2" data-id="login-subtitle">Silahkan masukkan data Anda</p>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1" data-id="label-username">Nama Pengguna</label>
+                    <input type="text" id="username" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan nama...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1" data-id="label-company">Nama Perusahaan</label>
+                    <input type="text" id="company" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nama perusahaan...">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 transition shadow-lg" data-id="btn-login">
+                    MASUK KE DASHBOARD
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Dashboard (Hidden initially) -->
+    <div id="main-dashboard" class="hidden flex-grow flex flex-col md:flex-row h-screen overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <nav id="sidebar" class="w-full md:w-64 bg-gray-900 text-white flex flex-col theme-transition shrink-0">
+            <div class="p-6 border-b border-gray-800">
+                <h1 class="text-xl font-bold flex items-center gap-2">
+                    <i class="fas fa-broadcast-tower text-blue-400"></i>
+                    <span>IoT Manager</span>
+                </h1>
+                <p id="display-company" class="text-xs text-gray-400 mt-1 uppercase tracking-widest font-semibold"></p>
+            </div>
+            <div class="flex-grow overflow-y-auto py-4 space-y-1">
+                <button onclick="switchTab('history')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="history">
+                    <i class="fas fa-history"></i> <span data-id="menu-history">Riwayat Terakhir</span>
+                </button>
+                <button onclick="switchTab('tracking')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="tracking">
+                    <i class="fas fa-map-marked-alt"></i> <span data-id="menu-tracking">Tracking Elektronik</span>
+                </button>
+                <button onclick="switchTab('asset-guard')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="asset-guard">
+                    <i class="fas fa-shield-alt"></i> <span data-id="menu-guard">Keamanan Produk</span>
+                </button>
+                <button onclick="switchTab('logistics')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="logistics">
+                    <i class="fas fa-shipping-fast"></i> <span data-id="menu-logistics">Pengiriman & Penerimaan</span>
+                </button>
+                <button onclick="switchTab('report')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="report">
+                    <i class="fas fa-headset"></i> <span data-id="menu-report">Lapor Masalah</span>
+                </button>
+                <button onclick="switchTab('settings')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="settings">
+                    <i class="fas fa-cog"></i> <span data-id="menu-settings">Pengaturan Data</span>
+                </button>
+                <button onclick="switchTab('theme')" class="nav-link w-full flex items-center px-6 py-3 hover:bg-gray-800 transition text-left gap-3" data-tab="theme">
+                    <i class="fas fa-palette"></i> <span data-id="menu-theme">Tema Aplikasi</span>
+                </button>
+            </div>
+            <div class="p-4 border-t border-gray-800">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-xs font-bold" id="user-initial">U</div>
+                        <span id="display-user" class="text-sm truncate max-w-[100px]">User</span>
+                    </div>
+                    <button onclick="logout()" class="text-gray-400 hover:text-red-400 transition">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-grow flex flex-col bg-white overflow-hidden theme-transition">
+            <!-- Topbar -->
+            <header class="h-16 border-b flex items-center justify-between px-6 shrink-0 bg-white z-10">
+                <h2 id="current-tab-title" class="text-lg font-semibold">Riwayat Terakhir</h2>
+                <div class="flex items-center gap-4">
+                    <!-- Language Toggle -->
+                    <select id="lang-switch" class="text-sm border rounded px-2 py-1 outline-none">
+                        <option value="id">ID</option>
+                        <option value="en">EN</option>
+                    </select>
+                    <!-- Dark Mode Toggle -->
+                    <button id="dark-mode-toggle" class="p-2 rounded-full hover:bg-gray-100 transition">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Container -->
+            <div id="content-area" class="flex-grow overflow-y-auto p-6">
+                
+                <!-- 1. Riwayat Terakhir Tab -->
+                <div id="tab-history" class="tab-content space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                            <p class="text-sm text-blue-600 font-medium">Total Perangkat</p>
+                            <p class="text-3xl font-bold" id="stat-total-devices">0</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-xl border border-green-100">
+                            <p class="text-sm text-green-600 font-medium">Aktif</p>
+                            <p class="text-3xl font-bold" id="stat-active">0</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-xl border border-red-100">
+                            <p class="text-sm text-red-600 font-medium">Masalah</p>
+                            <p class="text-3xl font-bold">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-gray-50 border-b">
+                                <tr>
+                                    <th class="px-4 py-3">Waktu</th>
+                                    <th class="px-4 py-3">Aktivitas</th>
+                                    <th class="px-4 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-list">
+                                <!-- Data injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. Tracking Elektronik Tab -->
+                <div id="tab-tracking" class="tab-content hidden space-y-4">
+                    <div class="bg-white p-4 border rounded-xl shadow-sm">
+                        <h3 class="font-semibold mb-2" data-id="label-map-electronic">Peta Lokasi Alat Elektronik</h3>
+                        <div id="map-tracking" class="map-container"></div>
+                    </div>
+                </div>
+
+                <!-- 3. Asset Guard Tab -->
+                <div id="tab-asset-guard" class="tab-content hidden space-y-4">
+                    <div class="bg-white p-4 border rounded-xl shadow-sm">
+                        <h3 class="font-semibold mb-2" data-id="label-map-guard">Peta Keamanan Produk (Geofencing)</h3>
+                        <div id="map-guard" class="map-container"></div>
+                    </div>
+                </div>
+
+                <!-- 4. Logistics Tab -->
+                <div id="tab-logistics" class="tab-content hidden space-y-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-semibold" data-id="label-shipment-list">Daftar Pengiriman</h3>
+                        <button onclick="openShipmentModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                            <i class="fas fa-plus"></i> <span data-id="btn-add-shipment">Tambah Pengiriman</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="shipment-grid">
+                        <!-- Shipment Cards -->
+                    </div>
+                </div>
+
+                <!-- 5. Report Problem Tab -->
+                <div id="tab-report" class="tab-content hidden flex flex-col h-full space-y-4 max-w-4xl mx-auto">
+                    <div id="chat-container" class="flex-grow bg-gray-50 rounded-xl border p-4 overflow-y-auto space-y-4 min-h-[400px]">
+                        <div class="flex gap-3">
+                            <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center shrink-0">
+                                <i class="fas fa-robot text-white text-xs"></i>
+                            </div>
+                            <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm text-sm border">
+                                Halo! Saya AI Bot Assistant. Apa ada masalah dengan aplikasi atau perangkat IoT Anda hari ini?
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="chat-input" class="flex-grow px-4 py-2 border rounded-full focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ketik masalah Anda...">
+                        <button onclick="sendMessage()" class="bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-blue-700">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 6. Settings (Data Management) Tab -->
+                <div id="tab-settings" class="tab-content hidden space-y-6">
+                    <div class="bg-white p-6 border rounded-xl shadow-sm">
+                        <h3 class="text-xl font-bold mb-4" data-id="label-manage-data">Manajemen Data Perangkat</h3>
+                        <form id="device-form" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                            <input type="hidden" id="edit-id">
+                            <input type="text" id="device-name" placeholder="Nama Perangkat" class="px-4 py-2 border rounded-lg" required>
+                            <select id="device-status" class="px-4 py-2 border rounded-lg">
+                                <option value="Aktif">Aktif</option>
+                                <option value="Nonaktif">Nonaktif</option>
+                                <option value="Maintenance">Maintenance</option>
+                            </select>
+                            <button type="submit" id="btn-save-device" class="bg-green-600 text-white rounded-lg px-6 py-2 font-semibold">Simpan Data</button>
+                        </form>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead class="bg-gray-50 border-b">
+                                    <tr>
+                                        <th class="px-4 py-2">ID</th>
+                                        <th class="px-4 py-2">Nama</th>
+                                        <th class="px-4 py-2">Status</th>
+                                        <th class="px-4 py-2">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="device-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 7. Theme Settings Tab -->
+                <div id="tab-theme" class="tab-content hidden space-y-6">
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        <!-- Theme Presets -->
+                        <button onclick="setTheme('pink-dark')" class="p-4 border rounded-xl bg-pink-100 hover:border-pink-500 text-left transition group">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-pink-300 rounded"></div>
+                                <div class="w-6 h-6 bg-pink-800 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Merah Muda & Tua</span>
+                        </button>
+                        <button onclick="setTheme('purple-sky')" class="p-4 border rounded-xl bg-purple-100 hover:border-purple-500 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-purple-400 rounded"></div>
+                                <div class="w-6 h-6 bg-sky-400 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Ungu & Biru Langit</span>
+                        </button>
+                        <button onclick="setTheme('red-orange')" class="p-4 border rounded-xl bg-red-50 hover:border-red-500 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-red-600 rounded"></div>
+                                <div class="w-6 h-6 bg-orange-500 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Merah & Orange</span>
+                        </button>
+                        <button onclick="setTheme('yellow-cream')" class="p-4 border rounded-xl bg-yellow-50 hover:border-yellow-500 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-yellow-400 rounded"></div>
+                                <div class="w-6 h-6 bg-orange-100 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Kuning & Krem</span>
+                        </button>
+                        <button onclick="setTheme('brown')" class="p-4 border rounded-xl bg-orange-100 hover:border-amber-800 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-orange-200 rounded"></div>
+                                <div class="w-6 h-6 bg-amber-900 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Coklat Muda & Tua</span>
+                        </button>
+                        <button onclick="setTheme('green')" class="p-4 border rounded-xl bg-green-50 hover:border-green-800 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-green-300 rounded"></div>
+                                <div class="w-6 h-6 bg-green-800 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Hijau Muda & Tua</span>
+                        </button>
+                        <button onclick="setTheme('default')" class="p-4 border rounded-xl bg-blue-50 hover:border-blue-800 text-left transition">
+                            <div class="flex gap-2 mb-2">
+                                <div class="w-6 h-6 bg-blue-400 rounded"></div>
+                                <div class="w-6 h-6 bg-gray-900 rounded"></div>
+                            </div>
+                            <span class="text-sm font-medium">Default (IoT Blue)</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Shipment Modal -->
+<div id="shipment-modal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6">
+        <h3 class="text-lg font-bold mb-4">Input Pengiriman Produk</h3>
+        <div class="space-y-4">
+            <input type="text" id="ship-prod-name" placeholder="Nama Produk" class="w-full px-4 py-2 border rounded-lg">
+            <select id="ship-status" class="w-full px-4 py-2 border rounded-lg">
+                <option value="Baru Dikirim">Baru Dikirim/Diterima</option>
+                <option value="Diperjalanan">Diperjalanan</option>
+                <option value="Sudah Sampai">Sudah Dikirim/Diterima</option>
+            </select>
+            <div class="flex gap-2">
+                <button onclick="saveShipment()" class="flex-grow bg-blue-600 text-white py-2 rounded-lg font-bold">SIMPAN</button>
+                <button onclick="closeShipmentModal()" class="px-4 py-2 border rounded-lg">BATAL</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc, updateDoc, query } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+    // Configuration
+    const firebaseConfig = JSON.parse(window.__firebase_config || '{}');
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const appId = window.__app_id || 'iot-dashboard-123';
+
+    // State
+    let currentUser = null;
+    let maps = {};
+    let language = 'id';
+    let devices = [];
+    let shipments = [];
+    let logs = [];
+
+    // Translations
+    const i18n = {
+        id: {
+            "login-title": "Login Dashboard IoT",
+            "login-subtitle": "Silahkan masukkan data Anda",
+            "label-username": "Nama Pengguna",
+            "label-company": "Nama Perusahaan",
+            "btn-login": "MASUK KE DASHBOARD",
+            "menu-history": "Riwayat Terakhir",
+            "menu-tracking": "Tracking Elektronik",
+            "menu-guard": "Keamanan Produk",
+            "menu-logistics": "Pengiriman",
+            "menu-report": "Lapor Masalah",
+            "menu-settings": "Pengaturan Data",
+            "menu-theme": "Tema Aplikasi",
+            "label-map-electronic": "Peta Lokasi Alat Elektronik",
+            "label-map-guard": "Peta Keamanan Produk (Geofencing)",
+            "label-shipment-list": "Daftar Pengiriman",
+            "btn-add-shipment": "Tambah Pengiriman",
+            "label-manage-data": "Manajemen Data Perangkat"
+        },
+        en: {
+            "login-title": "IoT Dashboard Login",
+            "login-subtitle": "Please enter your details",
+            "label-username": "Username",
+            "label-company": "Company Name",
+            "btn-login": "ENTER DASHBOARD",
+            "menu-history": "Recent History",
+            "menu-tracking": "Electronic Tracking",
+            "menu-guard": "Asset Security",
+            "menu-logistics": "Logistics",
+            "menu-report": "Report Issue",
+            "menu-settings": "Data Management",
+            "menu-theme": "App Theme",
+            "label-map-electronic": "Electronic Device Map",
+            "label-map-guard": "Asset Security Map (Geofencing)",
+            "label-shipment-list": "Shipment List",
+            "btn-add-shipment": "Add Shipment",
+            "label-manage-data": "Device Data Management"
+        }
+    };
+
+    // --- Init App ---
+    window.onload = async () => {
+        // Auth first
+        await signInAnonymously(auth);
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                console.log("Authenticated as:", user.uid);
+            }
+        });
+
+        // Event Listeners
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.getElementById('lang-switch').addEventListener('change', (e) => setLanguage(e.target.value));
+        document.getElementById('dark-mode-toggle').addEventListener('click', toggleDarkMode);
+        document.getElementById('device-form').addEventListener('submit', handleDeviceSubmit);
+        
+        // Expose functions globally for HTML calls
+        window.switchTab = switchTab;
+        window.setTheme = setTheme;
+        window.logout = logout;
+        window.sendMessage = sendMessage;
+        window.openShipmentModal = openShipmentModal;
+        window.closeShipmentModal = closeShipmentModal;
+        window.saveShipment = saveShipment;
+        window.editDevice = editDevice;
+        window.deleteDevice = deleteDevice;
+        window.deleteShipment = deleteShipment;
+    };
+
+    function handleLogin(e) {
+        e.preventDefault();
+        const user = document.getElementById('username').value;
+        const company = document.getElementById('company').value;
+        
+        document.getElementById('display-user').innerText = user;
+        document.getElementById('display-company').innerText = company;
+        document.getElementById('user-initial').innerText = user.charAt(0).toUpperCase();
+
+        document.getElementById('login-page').classList.add('hidden');
+        document.getElementById('main-dashboard').classList.remove('hidden');
+
+        // Load data and init maps
+        loadData();
+        setTimeout(initMaps, 500);
+        addLog("Sistem", `User ${user} login dari ${company}`);
+    }
+
+    // --- Tab Management ---
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+        document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+        
+        // Update Title
+        const menuText = document.querySelector(`[data-tab="${tabId}"] span`).innerText;
+        document.getElementById('current-tab-title').innerText = menuText;
+
+        // Visual link update
+        document.querySelectorAll('.nav-link').forEach(l => {
+            l.classList.remove('bg-gray-800', 'border-l-4', 'border-blue-500');
+            if (l.dataset.tab === tabId) {
+                l.classList.add('bg-gray-800', 'border-l-4', 'border-blue-500');
+            }
+        });
+
+        // Resize maps if needed
+        if (tabId === 'tracking' || tabId === 'asset-guard') {
+            setTimeout(() => {
+                if (maps[tabId]) maps[tabId].invalidateSize();
+            }, 100);
+        }
+    }
+
+    // --- Maps Logic ---
+    function initMaps() {
+        // Tracking Map
+        if (!maps.tracking) {
+            maps.tracking = L.map('map-tracking').setView([-6.200000, 106.816666], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(maps.tracking);
+            L.marker([-6.2146, 106.8451]).addTo(maps.tracking).bindPopup("Server Room A").openPopup();
+            L.marker([-6.1950, 106.7900]).addTo(maps.tracking).bindPopup("Warehouse HUB 1");
+        }
+
+        // Asset Guard Map
+        if (!maps.guard) {
+            maps.guard = L.map('map-guard').setView([-6.200000, 106.816666], 15);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(maps.guard);
+            
+            // Geofence circle
+            L.circle([-6.200000, 106.816666], {
+                color: 'red',
+                fillColor: '#f03',
+                fillOpacity: 0.2,
+                radius: 500
+            }).addTo(maps.guard).bindPopup("Zona Aman Produk");
+            
+            L.marker([-6.2005, 106.8170]).addTo(maps.guard).bindPopup("Pallet #082 - Di Lokasi");
+        }
+    }
+
+    // --- Data Management (Firestore) ---
+    async function loadData() {
+        if (!currentUser) return;
+
+        // Device Stream
+        const devRef = collection(db, 'artifacts', appId, 'public', 'data', 'devices');
+        onSnapshot(devRef, (snapshot) => {
+            devices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderDevices();
+            updateStats();
+        }, (err) => console.error("Firestore Error:", err));
+
+        // Logistics Stream
+        const shipRef = collection(db, 'artifacts', appId, 'public', 'data', 'shipments');
+        onSnapshot(shipRef, (snapshot) => {
+            shipments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderShipments();
+        });
+
+        // Logs Stream
+        const logRef = collection(db, 'artifacts', appId, 'public', 'data', 'logs');
+        onSnapshot(logRef, (snapshot) => {
+            logs = snapshot.docs.map(doc => doc.data()).sort((a,b) => b.time - a.time);
+            renderLogs();
+        });
+    }
+
+    async function handleDeviceSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-id').value;
+        const name = document.getElementById('device-name').value;
+        const status = document.getElementById('device-status').value;
+
+        try {
+            if (id) {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'devices', id);
+                await updateDoc(docRef, { name, status });
+            } else {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'devices');
+                await addDoc(colRef, { name, status, lastUpdate: Date.now() });
+                addLog("Admin", `Menambah perangkat: ${name}`);
+            }
+            document.getElementById('device-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('btn-save-device').innerText = 'Simpan Data';
+        } catch (e) { console.error(e); }
+    }
+
+    async function deleteDevice(id, name) {
+        if (confirm(`Hapus ${name}?`)) {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'devices', id));
+            addLog("Admin", `Menghapus perangkat: ${name}`);
+        }
+    }
+
+    function editDevice(id, name, status) {
+        document.getElementById('edit-id').value = id;
+        document.getElementById('device-name').value = name;
+        document.getElementById('device-status').value = status;
+        document.getElementById('btn-save-device').innerText = 'Update Data';
+        document.getElementById('device-name').focus();
+    }
+
+    // --- Logistics Management ---
+    function openShipmentModal() { document.getElementById('shipment-modal').classList.remove('hidden'); }
+    function closeShipmentModal() { document.getElementById('shipment-modal').classList.add('hidden'); }
+
+    async function saveShipment() {
+        const name = document.getElementById('ship-prod-name').value;
+        const status = document.getElementById('ship-status').value;
+        if (!name) return;
+
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'shipments');
+        await addDoc(colRef, { name, status, date: new Date().toLocaleDateString() });
+        addLog("Logistik", `Update pengiriman: ${name} (${status})`);
+        closeShipmentModal();
+        document.getElementById('ship-prod-name').value = '';
+    }
+
+    async function deleteShipment(id) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'shipments', id));
+    }
+
+    // --- Render Helpers ---
+    function renderDevices() {
+        const tbody = document.getElementById('device-table-body');
+        tbody.innerHTML = devices.map(d => `
+            <tr class="border-b hover:bg-gray-50">
+                <td class="px-4 py-2 text-xs text-gray-400">${d.id.substring(0,6)}...</td>
+                <td class="px-4 py-2 font-medium">${d.name}</td>
+                <td class="px-4 py-2">
+                    <span class="px-2 py-0.5 rounded-full text-xs ${getStatusClass(d.status)}">${d.status}</span>
+                </td>
+                <td class="px-4 py-2 flex gap-2">
+                    <button onclick="editDevice('${d.id}', '${d.name}', '${d.status}')" class="text-blue-600"><i class="fas fa-edit"></i></button>
+                    <button onclick="deleteDevice('${d.id}', '${d.name}')" class="text-red-600"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function renderShipments() {
+        const grid = document.getElementById('shipment-grid');
+        grid.innerHTML = shipments.map(s => `
+            <div class="bg-white p-4 border rounded-xl shadow-sm relative group">
+                <button onclick="deleteShipment('${s.id}')" class="absolute top-2 right-2 text-gray-300 hover:text-red-500 transition opacity-0 group-hover:opacity-100">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center text-blue-600">
+                        <i class="fas fa-box"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">${s.name}</h4>
+                        <p class="text-xs text-gray-500">${s.date}</p>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold px-2 py-1 rounded bg-blue-50 text-blue-700">${s.status}</span>
+                    <i class="fas ${s.status === 'Sudah Sampai' ? 'fa-check-circle text-green-500' : 'fa-clock text-orange-400'}"></i>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderLogs() {
+        const list = document.getElementById('history-list');
+        list.innerHTML = logs.slice(0, 10).map(l => `
+            <tr class="border-b">
+                <td class="px-4 py-3 text-xs text-gray-500">${new Date(l.time).toLocaleTimeString()}</td>
+                <td class="px-4 py-3 font-medium">${l.activity}</td>
+                <td class="px-4 py-3 text-xs text-gray-400">${l.user}</td>
+            </tr>
+        `).join('');
+    }
+
+    function updateStats() {
+        document.getElementById('stat-total-devices').innerText = devices.length;
+        document.getElementById('stat-active').innerText = devices.filter(d => d.status === 'Aktif').length;
+    }
+
+    function getStatusClass(status) {
+        if (status === 'Aktif') return 'bg-green-100 text-green-700';
+        if (status === 'Maintenance') return 'bg-yellow-100 text-yellow-700';
+        return 'bg-red-100 text-red-700';
+    }
+
+    async function addLog(user, activity) {
+        const logRef = collection(db, 'artifacts', appId, 'public', 'data', 'logs');
+        await addDoc(logRef, { user, activity, time: Date.now() });
+    }
+
+    // --- Chat Logic ---
+    function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+
+        appendMessage('user', text);
+        input.value = '';
+
+        // Bot Response Simulation
+        setTimeout(() => {
+            let response = "Saya mengerti masalah Anda mengenai '" + text + "'. Coba lakukan restart pada modul gateway atau periksa koneksi Wi-Fi perangkat. Jika masih berlanjut, hubungi tim teknis kami.";
+            if (text.toLowerCase().includes('peta') || text.toLowerCase().includes('map')) {
+                response = "Untuk masalah peta, pastikan izin lokasi browser Anda aktif dan API key Leaflet terpanggil sempurna.";
+            } else if (text.toLowerCase().includes('login')) {
+                response = "Gagal login biasanya karena cache browser. Silahkan bersihkan cache atau gunakan mode Penyamaran (Incognito).";
+            }
+            appendMessage('bot', response);
+        }, 800);
+    }
+
+    function appendMessage(type, text) {
+        const container = document.getElementById('chat-container');
+        const html = type === 'user' ? `
+            <div class="flex justify-end gap-3">
+                <div class="bg-blue-600 text-white p-3 rounded-2xl rounded-tr-none shadow-sm text-sm">
+                    ${text}
+                </div>
+            </div>
+        ` : `
+            <div class="flex gap-3">
+                <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center shrink-0">
+                    <i class="fas fa-robot text-white text-xs"></i>
+                </div>
+                <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm text-sm border">
+                    ${text}
+                </div>
+            </div>
+        `;
+        container.innerHTML += html;
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // --- UI Customs ---
+    function setLanguage(val) {
+        language = val;
+        document.querySelectorAll('[data-id]').forEach(el => {
+            const id = el.getAttribute('data-id');
+            if (i18n[language][id]) {
+                if (el.tagName === 'INPUT') el.placeholder = i18n[language][id];
+                else el.innerText = i18n[language][id];
+            }
+        });
+        // Update Title if active
+        const activeTab = document.querySelector('.nav-link.bg-gray-800')?.dataset.tab || 'history';
+        switchTab(activeTab);
+    }
+
+    function toggleDarkMode() {
+        const body = document.body;
+        const isDark = body.classList.toggle('bg-gray-950');
+        body.classList.toggle('text-gray-100');
+        body.classList.toggle('text-gray-900');
+        
+        const main = document.querySelector('main');
+        main.classList.toggle('bg-gray-900');
+        main.classList.toggle('bg-white');
+        
+        const headers = document.querySelectorAll('header, .bg-white');
+        headers.forEach(h => {
+            if (h.id !== 'login-page' && !h.closest('#login-page')) {
+                h.classList.toggle('bg-gray-800');
+                h.classList.toggle('border-gray-700');
+                h.classList.toggle('text-white');
+            }
+        });
+
+        const icon = document.querySelector('#dark-mode-toggle i');
+        icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    function setTheme(theme) {
+        const themes = {
+            'pink-dark': { primary: '#db2777', secondary: '#831843', sidebar: '#4c0519' },
+            'purple-sky': { primary: '#9333ea', secondary: '#0ea5e9', sidebar: '#3b0764' },
+            'red-orange': { primary: '#dc2626', secondary: '#f97316', sidebar: '#450a0a' },
+            'yellow-cream': { primary: '#eab308', secondary: '#fef3c7', sidebar: '#422006' },
+            'brown': { primary: '#92400e', secondary: '#451a03', sidebar: '#1c0d02' },
+            'green': { primary: '#16a34a', secondary: '#14532d', sidebar: '#022c22' },
+            'default': { primary: '#2563eb', secondary: '#1d4ed8', sidebar: '#111827' }
+        };
+
+        const config = themes[theme];
+        document.getElementById('sidebar').style.backgroundColor = config.sidebar;
+        document.querySelectorAll('.bg-blue-600').forEach(el => el.style.backgroundColor = config.primary);
+        document.querySelectorAll('.text-blue-600').forEach(el => el.style.color = config.primary);
+        document.querySelectorAll('.border-blue-500').forEach(el => el.style.borderColor = config.primary);
+        
+        addLog("Sistem", `Tema diubah ke: ${theme}`);
+    }
+
+    function logout() {
+        if (confirm("Apakah Anda ingin keluar?")) {
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>
